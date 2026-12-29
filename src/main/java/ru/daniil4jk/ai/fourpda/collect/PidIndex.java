@@ -6,26 +6,30 @@ import org.jsoup.nodes.Element;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import ru.daniil4jk.ai.fourpda.fetch.ParallelPageLoader;
+import ru.daniil4jk.ai.fourpda.store.TopicStore;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Post id -> post number map of a single topic.
+ * Post id <-> post number map of a single topic.
  *
  * The printer view has no post ids and the regular view has them only 20 posts
  * per page, so the map is filled the regular way:
  * {@code index ?showtopic=...&st=...} for every page, or
  * {@code index ?act=findpost&pid=...} for one unknown id (returns the page with
  * 20 pairs at once). The pinned first post is shown on every page under the
- * number of the page start, so its id is forced back to number 1.
+ * number of the page start, so its id is forced back to number 1. Pairs are
+ * kept in the topic's sqlite cache, so a later run starts with the full map.
  */
 public class PidIndex {
 
@@ -36,14 +40,17 @@ public class PidIndex {
 
     private final ParallelPageLoader loader;
     private final int topicId;
+    private final TopicStore store;
     private final Map<Long, Integer> byPid = new ConcurrentHashMap<>();
+    private final Map<Integer, Long> byNumber = new ConcurrentHashMap<>();
     private final Set<Long> missing = ConcurrentHashMap.newKeySet();
     private volatile long pinnedPid = -1;
     private volatile boolean complete;
 
-    public PidIndex(ParallelPageLoader loader, int topicId) {
+    public PidIndex(ParallelPageLoader loader, int topicId, TopicStore store) {
         this.loader = loader;
         this.topicId = topicId;
+        this.store = store;
     }
 
     public boolean isComplete() {
@@ -54,6 +61,11 @@ public class PidIndex {
         Integer number = byPid.get(pid);
         if (number != null) {
             return OptionalInt.of(number);
+        }
+        OptionalInt stored = store.numberByPid(pid);
+        if (stored.isPresent()) {
+            remember(pid, stored.getAsInt());
+            return stored;
         }
         if (missing.contains(pid) || complete) {
             return OptionalInt.empty();
@@ -76,6 +88,27 @@ public class PidIndex {
             return OptionalInt.empty();
         }
         return OptionalInt.of(number);
+    }
+
+    public OptionalLong pidForNumber(int number) {
+        Long pid = byNumber.get(number);
+        if (pid != null) {
+            return OptionalLong.of(pid);
+        }
+        OptionalLong stored = store.pidByNumber(number);
+        stored.ifPresent(value -> remember(value, number));
+        return stored;
+    }
+
+    /** Number of a post that came from a regular page: displayed number except the pinned post, which is #1. */
+    public int numberForEntry(long pid, int displayedNumber) {
+        if (pid <= 0) {
+            return displayedNumber;
+        }
+        if (pinnedPid <= 0) {
+            ensurePinned();
+        }
+        return pid == pinnedPid ? 1 : displayedNumber;
     }
 
     public void fillFor(Collection<Long> pids) {
@@ -110,6 +143,15 @@ public class PidIndex {
     }
 
     public void fillAll(int totalPosts) {
+        if (store.idCount() >= totalPosts) {
+            Map<Long, Integer> stored = store.ids();
+            if (stored.size() >= totalPosts) {
+                stored.forEach(this::remember);
+                complete = true;
+                log.info("pid index for topic {}: {} ids from cache", topicId, byPid.size());
+                return;
+            }
+        }
         ensurePinned();
         List<String> urls = new ArrayList<>();
         for (int offset = PAGE_STEP; offset <= totalPosts; offset += PAGE_STEP) {
@@ -139,6 +181,12 @@ public class PidIndex {
             if (pinnedPid > 0) {
                 return;
             }
+            OptionalLong stored = store.pidByNumber(1);
+            if (stored.isPresent()) {
+                pinnedPid = stored.getAsLong();
+                remember(pinnedPid, 1);
+                return;
+            }
             loader.load(TOPIC_BASE + topicId).ifPresent(html -> merge(parsePairs(html)));
         }
     }
@@ -152,7 +200,15 @@ public class PidIndex {
                     .ifPresent(pid -> pinnedPid = pid);
         }
         long pinned = pinnedPid;
-        pairs.forEach((pid, number) -> byPid.put(pid, pid == pinned ? 1 : number));
+        Map<Long, Integer> corrected = new HashMap<>();
+        pairs.forEach((pid, number) -> corrected.put(pid, pid == pinned ? 1 : number));
+        corrected.forEach(this::remember);
+        store.saveIds(corrected);
+    }
+
+    private void remember(long pid, int number) {
+        byPid.put(pid, number);
+        byNumber.putIfAbsent(number, pid);
     }
 
     private static Map<Long, Integer> parsePairs(String html) {

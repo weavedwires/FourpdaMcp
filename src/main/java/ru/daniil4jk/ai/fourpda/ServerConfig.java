@@ -2,11 +2,12 @@ package ru.daniil4jk.ai.fourpda;
 
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Optional;
 
 public record ServerConfig(int threads, Duration requestTimeout, Duration cacheTtl, Duration maxRateLimitWait,
-                          String proxy) {
+                          String proxy, Path cacheDir) {
 
     public static final int DEFAULT_THREADS = 4;
     public static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(45);
@@ -23,7 +24,9 @@ public record ServerConfig(int threads, Duration requestTimeout, Duration cacheT
                         (int) DEFAULT_CACHE_TTL.toMinutes())),
                 Duration.ofSeconds(intSetting("FOURPDA_MAX_WAIT_SECONDS", "fourpda.maxWaitSeconds",
                         (int) DEFAULT_MAX_RATE_LIMIT_WAIT.toSeconds())),
-                stringSetting("FOURPDA_PROXY", "fourpda.proxy", DEFAULT_PROXY)
+                stringSetting("FOURPDA_PROXY", "fourpda.proxy", DEFAULT_PROXY),
+                Path.of(stringSetting("FOURPDA_CACHE_DIR", "fourpda.cacheDir",
+                        Path.of(System.getProperty("user.home"), ".cache", "fourpda-mcp").toString()))
         );
     }
 

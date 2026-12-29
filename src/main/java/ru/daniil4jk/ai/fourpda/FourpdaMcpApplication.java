@@ -24,11 +24,11 @@ public class FourpdaMcpApplication {
                 config.threads(), gate);
         Runtime.getRuntime().addShutdownHook(new Thread(loader::close, "fourpda-fetch-shutdown"));
 
-        TopicService service = new TopicService(loader, config.cacheTtl());
+        TopicService service = new TopicService(loader, config.cacheTtl(), config.cacheDir());
 
-        log.info("Starting MCP server (stdio transport), threads={}, timeout={}, cacheTtl={}, maxWait={}, proxy={}",
+        log.info("Starting MCP server (stdio transport), threads={}, timeout={}, cacheTtl={}, maxWait={}, proxy={}, cache={}",
                 config.threads(), config.requestTimeout(), config.cacheTtl(), config.maxRateLimitWait(),
-                config.proxyAddress().map(Object::toString).orElse("NO_PROXY"));
+                config.proxyAddress().map(Object::toString).orElse("NO_PROXY"), config.cacheDir());
         FourpdaMcpServer server = new FourpdaMcpServer(service, objectMapper);
         server.create();
 

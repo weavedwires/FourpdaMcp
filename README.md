@@ -25,6 +25,7 @@ to the calling agent.
 - `FOURPDA_CACHE_TTL_MINUTES` — how long a parsed topic stays in memory (default 30).
 - `FOURPDA_MAX_WAIT_SECONDS` — longest `Retry-After` wait the server sleeps through (default 300); a longer one fails the call fast and is reported in the error.
 - `FOURPDA_PROXY` — HTTP proxy for every request (`host:port` or `http://host:port`); `NO_PROXY` (default) = direct.
+- `FOURPDA_CACHE_DIR` — directory for the per-topic sqlite caches `<topicId>.sqlite` (default `~/.cache/fourpda-mcp`).
 
 ## Build
 
@@ -46,6 +47,17 @@ A ready shaded jar is attached to the GitHub release (`v1.0.0`, asset `fourpda-m
   "env": {"FOURPDA_THREADS": "4"}
 }
 ```
+
+## Cache
+
+Every fetched post is written to `<cacheDir>/<topicId>.sqlite`: the whole page goes in even when only one
+post was asked for. Tables: `posts` (post id, number, author, date, markdown text), `links` (post number →
+referenced post number, many-to-many), `ids` (post id ↔ number), `meta` (title, forum, total, saved_at).
+
+- `get_post` / `get_header` answer from the cache when the post is there already;
+- a full `get_topic` / `get_conversation` snapshot is reused from the cache while younger than
+  `FOURPDA_CACHE_TTL_MINUTES`;
+- the post id ↔ number index is seeded from `ids`, so later runs skip the page walk.
 
 ## Notes
 

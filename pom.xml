@@ -6,7 +6,7 @@
 
     <groupId>ru.daniil4jk.ai.fourpda</groupId>
     <artifactId>fourpda-mcp</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
     <packaging>jar</packaging>
 
     <properties>
@@ -34,6 +34,11 @@
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
             <version>${jackson.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.xerial</groupId>
+            <artifactId>sqlite-jdbc</artifactId>
+            <version>3.55.0.0</version>
         </dependency>
         <dependency>
             <groupId>org.jsoup</groupId>

@@ -43,25 +43,13 @@ public class TopicDownloader {
         return entries;
     }
 
-    public Optional<RawEntry> postByNumber(TopicId topicId, int number) {
+    public Optional<List<RawEntry>> pageByNumber(TopicId topicId, int number) {
         int offset = pageOffset(number);
-        Optional<String> html = loader.load(pageMethod.url(0, topicId.value(), offset));
-        if (html.isEmpty()) {
-            return Optional.empty();
-        }
-        return pageMethod.parse(html.get()).stream()
-                .filter(entry -> entry.number() == number)
-                .findFirst();
+        return loader.load(pageMethod.url(0, topicId.value(), offset)).map(pageMethod::parse);
     }
 
-    public Optional<RawEntry> postByPid(TopicId topicId, long pid) {
-        Optional<String> html = loader.load(FIND_POST + pid);
-        if (html.isEmpty()) {
-            return Optional.empty();
-        }
-        return pageMethod.parse(html.get()).stream()
-                .filter(entry -> entry.pid() == pid)
-                .findFirst();
+    public Optional<List<RawEntry>> pageByPid(TopicId topicId, long pid) {
+        return loader.load(FIND_POST + pid).map(pageMethod::parse);
     }
 
     private static int pageOffset(int number) {
