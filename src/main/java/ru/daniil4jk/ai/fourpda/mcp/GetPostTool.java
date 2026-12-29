@@ -9,7 +9,7 @@ import java.util.Map;
 
 public class GetPostTool implements McpTool {
 
-    private record Args(String topicId, String postId) {
+    private record Args(String topicId, List<String> postIds) {
     }
 
     private final TopicService service;
@@ -27,21 +27,22 @@ public class GetPostTool implements McpTool {
 
     @Override
     public String description() {
-        return "Get one post of a 4PDA topic as markdown. postId is the post number shown in the " +
-                "get_topic/get_post output (e.g. 502); a 4pda post id (pid from findpost links) is accepted too.";
+        return "Get one or more posts of a 4PDA topic as markdown. postIds is an array of post numbers " +
+                "shown in the get_topic/get_post output (e.g. [\"502\", \"503\"]); 4pda post ids (pid from " +
+                "findpost links) are accepted too. Posts that cannot be found are listed at the end.";
     }
 
     @Override
     public Map<String, Object> inputSchema() {
         return ToolSchemas.object(Map.of(
                 "topicId", ToolSchemas.string("4PDA topic id or topic URL"),
-                "postId", ToolSchemas.string("Post number from the markdown output, or 4pda post id (pid)")
-        ), List.of("topicId", "postId"));
+                "postIds", ToolSchemas.stringArray("Post numbers from the markdown output, or 4pda post ids (pid)")
+        ), List.of("topicId", "postIds"));
     }
 
     @Override
     public String call(Map<String, Object> arguments) {
         Args args = objectMapper.convertValue(arguments, Args.class);
-        return service.postDocument(TopicId.parse(args.topicId()), args.postId());
+        return service.postDocument(TopicId.parse(args.topicId()), args.postIds());
     }
 }

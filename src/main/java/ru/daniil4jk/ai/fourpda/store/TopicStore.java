@@ -185,6 +185,16 @@ public class TopicStore implements AutoCloseable {
         }
     }
 
+    public synchronized int linkCount() {
+        try (Statement statement = connection.createStatement();
+             ResultSet row = statement.executeQuery("SELECT COUNT(*) FROM links")) {
+            row.next();
+            return row.getInt(1);
+        } catch (SQLException e) {
+            throw new IllegalStateException("cannot count links: " + e.getMessage(), e);
+        }
+    }
+
     public synchronized void setMeta(String key, String value) {
         try (PreparedStatement statement = connection.prepareStatement(
                 "INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")) {

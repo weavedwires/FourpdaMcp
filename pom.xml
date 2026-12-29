@@ -6,7 +6,7 @@
 
     <groupId>ru.daniil4jk.ai.fourpda</groupId>
     <artifactId>fourpda-mcp</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
     <packaging>jar</packaging>
 
     <properties>

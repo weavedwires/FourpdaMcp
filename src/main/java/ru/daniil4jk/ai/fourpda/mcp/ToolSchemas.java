@@ -26,4 +26,12 @@ final class ToolSchemas {
         property.put("description", description);
         return property;
     }
+
+    static Map<String, Object> stringArray(String description) {
+        Map<String, Object> property = new LinkedHashMap<>();
+        property.put("type", "array");
+        property.put("description", description);
+        property.put("items", Map.of("type", "string"));
+        return property;
+    }
 }

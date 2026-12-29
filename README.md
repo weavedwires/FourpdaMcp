@@ -9,9 +9,10 @@ requests. Pacing is done by a fixed pool of worker threads; the pool size is the
 ## Tools
 
 - `get_header(topicId)` — pinned header post of the topic.
-- `get_post(topicId, postId)` — one post; `postId` is the post number from the markdown output, a 4PDA post id (pid) works too.
+- `get_post(topicId, postIds)` — one or more posts; `postIds` is an array of post numbers from the markdown output, 4PDA post ids (pid) work too.
 - `get_topic(topicId)` — the whole topic as one markdown document.
 - `get_conversation(topicId, postId)` — the post plus every post that quotes or links to it, recursively.
+- `cache_topic(topicId)` — full fetch of the topic into the local sqlite cache without returning the markdown; worth calling when many requests (especially conversation exploration) are planned.
 
 Post format: `N. **author** hh:mm yyyy.MMM.dd` and the text below. Links to posts become `#N`,
 spoilers are `<details><summary>…</summary>`, quotes are `> **#N author @ date**`, code is fenced.

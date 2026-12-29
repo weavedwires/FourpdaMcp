@@ -34,7 +34,8 @@ public class FourpdaMcpServer {
                 new GetHeaderTool(service, objectMapper),
                 new GetPostTool(service, objectMapper),
                 new GetTopicTool(service, objectMapper),
-                new GetConversationTool(service, objectMapper)
+                new GetConversationTool(service, objectMapper),
+                new CacheTopicTool(service, objectMapper)
         );
         return McpServer.sync(transport)
                 .serverInfo("fourpda-mcp", "1.0.0")

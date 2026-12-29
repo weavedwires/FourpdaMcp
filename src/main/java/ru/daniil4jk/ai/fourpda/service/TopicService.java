@@ -76,18 +76,39 @@ public class TopicService {
         return renderer.renderDocument(start.header().title(), List.of(header));
     }
 
-    public String postDocument(TopicId topicId, String postRef) {
+    public String postDocument(TopicId topicId, List<String> postRefs) {
+        List<String> blocks = new ArrayList<>();
+        List<String> missing = new ArrayList<>();
+        for (String postRef : postRefs) {
+            Optional<Post> post = findPost(topicId, postRef);
+            if (post.isPresent()) {
+                blocks.add(renderer.renderPost(post.get()));
+            } else {
+                missing.add(postRef);
+            }
+        }
+        if (blocks.isEmpty()) {
+            throw new IllegalArgumentException("posts " + postRefs + " not found in topic " + topicId.value());
+        }
+        String document = String.join("\n\n", blocks);
+        if (!missing.isEmpty()) {
+            document += "\n\n(not found: " + String.join(", ", missing) + ")";
+        }
+        return document;
+    }
+
+    private Optional<Post> findPost(TopicId topicId, String postRef) {
         long value = parsePostRef(postRef);
         TopicStore store = store(topicId);
         if (value >= 1 && value <= Integer.MAX_VALUE) {
             Optional<TopicStore.PostRecord> cached = store.byNumber((int) value);
             if (cached.isPresent()) {
-                return renderer.renderPost(fromStore(cached.get()));
+                return Optional.of(fromStore(cached.get()));
             }
         }
         Optional<TopicStore.PostRecord> cachedByPid = store.byPid(value);
         if (cachedByPid.isPresent()) {
-            return renderer.renderPost(fromStore(cachedByPid.get()));
+            return Optional.of(fromStore(cachedByPid.get()));
         }
         PidIndex index = index(topicId);
         if (value >= 1 && value <= Integer.MAX_VALUE) {
@@ -96,20 +117,21 @@ public class TopicService {
                 List<Post> posts = recordPage(entries.get(), index, store);
                 Optional<Post> post = findNumber(posts, (int) value);
                 if (post.isPresent()) {
-                    return renderer.renderPost(post.get());
+                    return post;
                 }
             }
         }
-        List<RawEntry> entries = downloader.pageByPid(topicId, value)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "post " + postRef + " not found in topic " + topicId.value()));
-        List<Post> posts = recordPage(entries, index, store);
-        for (int i = 0; i < entries.size(); i++) {
-            if (entries.get(i).pid() == value) {
-                return renderer.renderPost(posts.get(i));
+        Optional<List<RawEntry>> entries = downloader.pageByPid(topicId, value);
+        if (entries.isEmpty()) {
+            return Optional.empty();
+        }
+        List<Post> posts = recordPage(entries.get(), index, store);
+        for (int i = 0; i < entries.get().size(); i++) {
+            if (entries.get().get(i).pid() == value) {
+                return Optional.of(posts.get(i));
             }
         }
-        throw new IllegalArgumentException("post " + postRef + " not found in topic " + topicId.value());
+        return Optional.empty();
     }
 
     public String topicDocument(TopicId topicId) {
@@ -124,6 +146,15 @@ public class TopicService {
         return renderer.renderDocument(dump.header().title(), posts);
     }
 
+    public String cacheTopic(TopicId topicId) {
+        long started = System.currentTimeMillis();
+        TopicDump dump = downloadFresh(topicId);
+        TopicStore store = store(topicId);
+        return "Cached topic " + topicId.value() + " \"" + dump.header().title() + "\": "
+                + dump.posts().size() + " posts, " + store.idCount() + " ids, " + store.linkCount()
+                + " links in " + (System.currentTimeMillis() - started) / 1000 + " s";
+    }
+
     private synchronized TopicDump dump(TopicId topicId) {
         CacheEntry entry = cache.get(topicId.value());
         if (entry != null && System.currentTimeMillis() - entry.createdAt() < cacheTtl.toMillis()) {
@@ -136,6 +167,11 @@ public class TopicService {
             log.info("topic {} loaded from cache: {} posts", topicId.value(), stored.get().posts().size());
             return stored.get();
         }
+        return downloadFresh(topicId);
+    }
+
+    private synchronized TopicDump downloadFresh(TopicId topicId) {
+        TopicStore store = store(topicId);
         long started = System.currentTimeMillis();
         TopicDownloader.TopicStart start = downloader.open(topicId)
                 .orElseThrow(() -> unavailable(topicId));
